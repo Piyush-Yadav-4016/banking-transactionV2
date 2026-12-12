@@ -1,0 +1,6 @@
+target/
+benchmark-results/
+*.log
+.env
+.idea/
+.vscode/
