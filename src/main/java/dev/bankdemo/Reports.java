@@ -5,13 +5,17 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import javax.sql.DataSource;
 
 final class Reports {
+    record ReportData(List<String> columns, List<List<String>> rows) {}
+
     private static final Set<String> PLAN_REPORTS = Set.of("customer_history", "daily_totals", "failure_reasons");
     private final Map<String, String> queries = new LinkedHashMap<>();
 
@@ -24,8 +28,9 @@ final class Reports {
         }
     }
 
-    void write(DataSource source, PrintWriter out, String customer, LocalDate from, LocalDate until,
-               int threshold, boolean plans) throws SQLException {
+    Map<String, ReportData> collect(DataSource source, String customer, LocalDate from, LocalDate until,
+                                    int threshold, boolean plans) throws SQLException {
+        Map<String, ReportData> collected = new LinkedHashMap<>();
         try (var connection = source.getConnection()) {
             for (var entry : queries.entrySet()) {
                 String report = entry.getKey();
@@ -33,27 +38,38 @@ final class Reports {
                 String prefix = plans ? "EXPLAIN (ANALYZE, BUFFERS) " : "";
                 try (var statement = connection.prepareStatement(prefix + entry.getValue())) {
                     bind(statement, report, customer, from, until, threshold);
-                    out.println("[" + report + "]");
                     try (var rows = statement.executeQuery()) {
-                        int columns = rows.getMetaData().getColumnCount();
-                        if (!plans) {
-                            for (int column = 1; column <= columns; column++) {
-                                if (column > 1) out.print('\t');
-                                out.print(rows.getMetaData().getColumnLabel(column));
-                            }
-                            out.println();
+                        int columnCount = rows.getMetaData().getColumnCount();
+                        List<String> columns = new ArrayList<>(columnCount);
+                        for (int column = 1; column <= columnCount; column++) {
+                            columns.add(rows.getMetaData().getColumnLabel(column));
                         }
+                        List<List<String>> data = new ArrayList<>();
                         while (rows.next()) {
-                            for (int column = 1; column <= columns; column++) {
-                                if (column > 1) out.print('\t');
-                                out.print(rows.getString(column));
+                            List<String> row = new ArrayList<>(columnCount);
+                            for (int column = 1; column <= columnCount; column++) {
+                                row.add(rows.getString(column));
                             }
-                            out.println();
+                            data.add(row);
                         }
+                        collected.put(report, new ReportData(columns, data));
                     }
-                    out.println();
                 }
             }
+        }
+        return collected;
+    }
+
+    void write(DataSource source, PrintWriter out, String customer, LocalDate from, LocalDate until,
+               int threshold, boolean plans) throws SQLException {
+        for (var entry : collect(source, customer, from, until, threshold, plans).entrySet()) {
+            ReportData data = entry.getValue();
+            out.println("[" + entry.getKey() + "]");
+            if (!plans) out.println(String.join("\t", data.columns()));
+            for (List<String> row : data.rows()) {
+                out.println(String.join("\t", row));
+            }
+            out.println();
         }
         out.flush();
         if (out.checkError()) throw new IllegalStateException("Could not write report output");

@@ -3,6 +3,7 @@ package dev.bankdemo;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
+import javax.sql.DataSource;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -48,7 +49,12 @@ record Database(String url, String user, String password) {
         execute(admin, "DROP SCHEMA " + schema + " CASCADE");
     }
 
-    static void execute(HikariDataSource pool, String sql) throws SQLException {
+    static void initialize(DataSource pool) throws SQLException {
+        execute(pool, resource("/db/schema.sql"));
+        execute(pool, resource("/db/seed.sql"));
+    }
+
+    static void execute(DataSource pool, String sql) throws SQLException {
         try (Connection connection = pool.getConnection(); Statement statement = connection.createStatement()) {
             statement.execute(sql);
         }

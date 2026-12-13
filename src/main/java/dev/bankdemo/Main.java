@@ -6,6 +6,7 @@ import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 
 public final class Main {
     private Main() {}
@@ -24,10 +25,17 @@ public final class Main {
                 Benchmark.run(db, count, Path.of(args.length > 2 ? args[2] : "benchmark-results"));
             }
             case "demo" -> demo(db);
+            case "server" -> {
+                if (args.length > 2) throw new IllegalArgumentException("Expected server [port]");
+                int port = args.length == 2
+                        ? Integer.parseInt(args[1])
+                        : Integer.parseInt(System.getenv().getOrDefault("BANK_API_PORT", "8080"));
+                serve(db, port);
+            }
             case "init", "submit", "reports", "plans" -> {
                 try (var pool = db.open("public", 4, "bank-cli")) {
                     switch (args[0]) {
-                        case "init" -> initialize(pool);
+                        case "init" -> Database.initialize(pool);
                         case "submit" -> {
                             if (args.length != 7) throw new IllegalArgumentException("Expected six transaction arguments");
                             Request request = new Request(args[1], args[2], reference(args[3]), reference(args[4]), args[5], args[6]);
@@ -49,16 +57,24 @@ public final class Main {
         return "-".equals(value) ? null : value;
     }
 
-    private static void initialize(HikariDataSource pool) throws Exception {
-        Database.execute(pool, Database.resource("/db/schema.sql"));
-        Database.execute(pool, Database.resource("/db/seed.sql"));
+    private static void serve(Database db, int port) throws Exception {
+        try (var pool = db.open("public", 20, "bank-api")) {
+            Database.initialize(pool);
+            try (var api = new ApiServer(pool, port)) {
+                var stopped = new CountDownLatch(1);
+                Runtime.getRuntime().addShutdownHook(new Thread(stopped::countDown, "bank-api-shutdown"));
+                api.start();
+                System.out.println("Banking API listening on http://localhost:" + api.port());
+                stopped.await();
+            }
+        }
     }
 
     private static void demo(Database db) throws Exception {
         try (var admin = db.open("public", 1, "bank-demo-admin")) {
             String schema = Database.createScratchSchema(admin);
             try (var pool = db.open(schema, 4, "bank-demo")) {
-                initialize(pool);
+                Database.initialize(pool);
                 var service = new TransactionService(pool);
                 var deposit = new Request("DEMO-DEP", "DEPOSIT", null, "ACC-B", "100", "MOBILE");
                 print(deposit.id(), service.process(deposit));
@@ -97,6 +113,7 @@ public final class Main {
                 Banking transaction engine
                   init
                   demo
+                  server [PORT]
                   submit ID OPERATION SOURCE_OR_- DESTINATION_OR_- AMOUNT CHANNEL
                   reports CUSTOMER YYYY-MM-DD YYYY-MM-DD THRESHOLD
                   plans CUSTOMER YYYY-MM-DD YYYY-MM-DD THRESHOLD

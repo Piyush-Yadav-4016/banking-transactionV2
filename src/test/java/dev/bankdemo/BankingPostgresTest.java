@@ -10,12 +10,17 @@ import org.junit.jupiter.api.Timeout;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -208,6 +213,60 @@ class BankingPostgresTest {
         assertTrue(output.contains("REJECTED\tINSUFFICIENT_BALANCE\t1"));
         assertTrue(output.contains("\tTRANSFER\t1\t40.00"));
         assertEquals(1, output.lines().filter(line -> line.startsWith("T-REPORT\t")).count());
+    }
+
+    @Test
+    void apiServerProcessesTransactionsBatchesAndReports() throws Exception {
+        try (var api = new ApiServer(pool, 0)) {
+            api.start();
+            String baseUrl = "http://localhost:" + api.port();
+            var client = HttpClient.newHttpClient();
+
+            var health = client.send(HttpRequest.newBuilder(URI.create(baseUrl + "/api/health")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, health.statusCode());
+            assertTrue(health.body().contains("\"database\":\"connected\""));
+
+            var depositBody = Json.stringify(Map.of(
+                    "id", "API-DEP-1", "operation", "DEPOSIT", "destination", "ACC-B", "amount", "150.00", "channel", "WEB"));
+            var depositResp = client.send(HttpRequest.newBuilder(URI.create(baseUrl + "/api/transactions"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(depositBody)).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, depositResp.statusCode());
+            assertEquals("SUCCESS", Json.asString(Json.parseObject(depositResp.body()), "outcome"));
+
+            var replayResp = client.send(HttpRequest.newBuilder(URI.create(baseUrl + "/api/transactions"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(depositBody)).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, replayResp.statusCode());
+            assertEquals("REPLAY", Json.asString(Json.parseObject(replayResp.body()), "outcome"));
+
+            var raceBody = Json.stringify(Map.of(
+                    "workers", 2,
+                    "requests", List.of(
+                            Map.of("id", "API-W7", "operation", "WITHDRAWAL", "source", "ACC-A", "amount", "7000", "channel", "ATM"),
+                            Map.of("id", "API-W5", "operation", "WITHDRAWAL", "source", "ACC-A", "amount", "5000", "channel", "ATM"))));
+            var raceResp = client.send(HttpRequest.newBuilder(URI.create(baseUrl + "/api/transactions/batch"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(raceBody)).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, raceResp.statusCode());
+            assertTrue(raceResp.body().contains("\"outcome\":\"SUCCESS\""));
+            assertTrue(raceResp.body().contains("\"outcome\":\"REJECTED\""));
+
+            var reportsResp = client.send(
+                    HttpRequest.newBuilder(URI.create(baseUrl + "/api/reports?customer=C-DEMO-1&from=2026-01-01&until=2030-01-01&threshold=0"))
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, reportsResp.statusCode());
+            assertTrue(reportsResp.body().contains("top_accounts"));
+
+            var plansResp = client.send(
+                    HttpRequest.newBuilder(URI.create(baseUrl + "/api/plans?customer=C-DEMO-1&from=2026-01-01&until=2030-01-01&threshold=0"))
+                            .GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, plansResp.statusCode());
+            assertTrue(plansResp.body().contains("customer_history"));
+        }
     }
 
     private List<Result> race(List<Request> requests) throws Exception {
