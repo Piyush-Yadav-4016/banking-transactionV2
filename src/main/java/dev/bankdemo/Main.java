@@ -30,6 +30,7 @@ public final class Main {
                 int port = args.length == 2
                         ? Integer.parseInt(args[1])
                         : Integer.parseInt(System.getenv().getOrDefault("BANK_API_PORT", "8080"));
+                if (port < 1 || port > 65535) throw new IllegalArgumentException("Port must be between 1 and 65535");
                 serve(db, port);
             }
             case "init", "submit", "reports", "plans" -> {

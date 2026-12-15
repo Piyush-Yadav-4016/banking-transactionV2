@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,15 +18,18 @@ final class Reports {
     record ReportData(List<String> columns, List<List<String>> rows) {}
 
     private static final Set<String> PLAN_REPORTS = Set.of("customer_history", "daily_totals", "failure_reasons");
-    private final Map<String, String> queries = new LinkedHashMap<>();
+    private final Map<String, String> queries;
 
     Reports() {
+        Map<String, String> parsed = new LinkedHashMap<>();
         String rawSql = Database.resource("/db/reports.sql");
         for (String section : rawSql.split("(?m)^-- report: ")) {
             if (section.isBlank()) continue;
             int newline = section.indexOf('\n');
-            queries.put(section.substring(0, newline).strip(), section.substring(newline + 1).strip());
+            if (newline < 0) continue;
+            parsed.put(section.substring(0, newline).strip(), section.substring(newline + 1).strip());
         }
+        this.queries = Collections.unmodifiableMap(parsed);
     }
 
     Map<String, ReportData> collect(DataSource source, String customer, LocalDate from, LocalDate until,

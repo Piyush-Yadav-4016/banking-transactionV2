@@ -11,11 +11,12 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -93,7 +94,7 @@ final class Benchmark {
     private static boolean measure(HikariDataSource admin, HikariDataSource pool, String app, List<Request> requests,
                                    int workers, PrintWriter csv) throws Exception {
         var results = new EnumMap<Result.Outcome, Integer>(Result.Outcome.class);
-        var waits = new HashMap<String, Long>();
+        var waits = new ConcurrentHashMap<String, Long>();
         var monitor = Executors.newSingleThreadScheduledExecutor();
         monitor.scheduleWithFixedDelay(() -> sampleWaits(admin, app, waits), 0, 250, TimeUnit.MILLISECONDS);
         long started = System.nanoTime();
@@ -132,7 +133,7 @@ final class Benchmark {
                 && replay == submitted / 20 && rejected == expectedRejected;
     }
 
-    private static void sampleWaits(HikariDataSource admin, String app, HashMap<String, Long> counts) {
+    private static void sampleWaits(HikariDataSource admin, String app, Map<String, Long> counts) {
         try (var connection = admin.getConnection(); var statement = connection.prepareStatement("""
                 SELECT wait_event_type, wait_event, count(*) FROM pg_stat_activity
                 WHERE application_name = ? AND state = 'active' AND wait_event IS NOT NULL

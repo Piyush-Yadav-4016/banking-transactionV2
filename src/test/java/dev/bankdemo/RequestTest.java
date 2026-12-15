@@ -40,4 +40,9 @@ class RequestTest {
         assertEquals(114, requests.stream().map(Request::id).distinct().count());
         assertEquals(requests.get(18), requests.get(19));
     }
+
+    @Test
+    void batchRejectsNonPositiveWorkerCount() {
+        assertThrows(IllegalArgumentException.class, () -> Batch.run(null, List.of(), 0, result -> {}));
+    }
 }
