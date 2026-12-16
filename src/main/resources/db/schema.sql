@@ -1,7 +1,9 @@
 CREATE TABLE IF NOT EXISTS customer (
     customer_id varchar(64) PRIMARY KEY,
-    name text NOT NULL
+    name text NOT NULL,
+    contact text
 );
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS contact text;
 
 CREATE TABLE IF NOT EXISTS account (
     account_id varchar(64) COLLATE "C" PRIMARY KEY,
@@ -50,9 +52,11 @@ CREATE TABLE IF NOT EXISTS transaction_audit (
 
 CREATE TABLE IF NOT EXISTS failed_transaction (
     transaction_id varchar(64) PRIMARY KEY REFERENCES bank_transaction(transaction_id),
+    error_category text,
     reason text NOT NULL,
     recorded_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+ALTER TABLE failed_transaction ADD COLUMN IF NOT EXISTS error_category text;
 
 CREATE INDEX IF NOT EXISTS account_customer_idx ON account(customer_id);
 CREATE INDEX IF NOT EXISTS transaction_source_history_idx ON bank_transaction(source_account_id, completed_at DESC);

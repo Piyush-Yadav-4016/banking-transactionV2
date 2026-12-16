@@ -44,7 +44,7 @@ WITH customer_accounts AS (
     JOIN bank_transaction t ON t.destination_account_id = a.account_id
 )
 SELECT t.transaction_id, t.operation, t.status, t.amount, t.source_account_id,
-       t.destination_account_id, t.created_at, t.completed_at, f.reason
+       t.destination_account_id, t.created_at, t.completed_at, f.error_category, f.reason
 FROM matching_ids m JOIN bank_transaction t USING (transaction_id)
 LEFT JOIN failed_transaction f USING (transaction_id)
 ORDER BY t.created_at DESC, t.transaction_id;

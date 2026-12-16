@@ -94,9 +94,10 @@ final class TransactionStore {
         }
         if (reason != null) {
             try (var statement = connection.prepareStatement(
-                    "INSERT INTO failed_transaction(transaction_id, reason) VALUES (?, ?)")) {
+                    "INSERT INTO failed_transaction(transaction_id, error_category, reason) VALUES (?, ?, ?)")) {
                 statement.setString(1, id);
                 statement.setString(2, reason);
+                statement.setString(3, reason);
                 statement.executeUpdate();
             }
         }

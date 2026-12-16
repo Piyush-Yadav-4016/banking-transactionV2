@@ -59,7 +59,8 @@ final class Benchmark {
     private static void seed(HikariDataSource pool) throws SQLException {
         Database.execute(pool, Database.resource("/db/schema.sql"));
         Database.execute(pool, """
-                INSERT INTO customer VALUES ('C-BENCH', 'Synthetic benchmark customer');
+                INSERT INTO customer(customer_id, name, contact)
+                VALUES ('C-BENCH', 'Synthetic benchmark customer', 'bench@bank.local');
                 INSERT INTO account
                 SELECT 'A' || lpad(i::text, 3, '0'), 'C-BENCH', %d, true
                 FROM generate_series(0,%d) AS i

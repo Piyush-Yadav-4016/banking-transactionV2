@@ -285,7 +285,8 @@ final class ApiServer implements AutoCloseable {
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement("""
-                     SELECT a.account_id, a.customer_id, c.name AS customer_name, a.balance, a.active
+                     SELECT a.account_id, a.customer_id, c.name AS customer_name, c.contact AS customer_contact,
+                            a.balance, a.active
                      FROM account a
                      JOIN customer c ON c.customer_id = a.customer_id
                      ORDER BY a.account_id
@@ -296,6 +297,7 @@ final class ApiServer implements AutoCloseable {
                 row.put("accountId", rs.getString("account_id"));
                 row.put("customerId", rs.getString("customer_id"));
                 row.put("customerName", rs.getString("customer_name"));
+                row.put("customerContact", rs.getString("customer_contact"));
                 row.put("balance", rs.getBigDecimal("balance").toPlainString());
                 row.put("active", rs.getBoolean("active"));
                 rows.add(row);
@@ -310,7 +312,7 @@ final class ApiServer implements AutoCloseable {
              PreparedStatement statement = connection.prepareStatement("""
                      SELECT t.transaction_id, t.operation, t.source_request, t.destination_request,
                             t.source_account_id, t.destination_account_id, t.amount, t.amount_request,
-                            t.channel, t.status, f.reason, t.created_at, t.completed_at
+                            t.channel, t.status, f.error_category, f.reason, t.created_at, t.completed_at
                      FROM bank_transaction t
                      LEFT JOIN failed_transaction f ON f.transaction_id = t.transaction_id
                      ORDER BY t.created_at DESC, t.transaction_id
@@ -328,6 +330,7 @@ final class ApiServer implements AutoCloseable {
                     row.put("amount", amount != null ? amount.toPlainString() : rs.getString("amount_request"));
                     row.put("channel", rs.getString("channel"));
                     row.put("status", rs.getString("status"));
+                    row.put("errorCategory", rs.getString("error_category"));
                     row.put("reason", rs.getString("reason"));
                     row.put("createdAt", rs.getString("created_at"));
                     row.put("completedAt", rs.getString("completed_at"));

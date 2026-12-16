@@ -37,6 +37,19 @@ final class TransactionService {
         InsufficientBalanceException() { super("INSUFFICIENT_BALANCE"); }
     }
 
+    static final class DuplicateTransactionException extends Exception {
+        private final String canonicalStatus;
+
+        DuplicateTransactionException(String canonicalStatus) {
+            super("DUPLICATE_ID_CONFLICT");
+            this.canonicalStatus = canonicalStatus;
+        }
+
+        String canonicalStatus() {
+            return canonicalStatus;
+        }
+    }
+
     private final DataSource dataSource;
     private final TransactionStore store = new TransactionStore();
     private final TransferProbe transferProbe;
@@ -98,7 +111,11 @@ final class TransactionService {
 
         var entry = store.lockRequest(connection, request);
         LOG.debug("tx_id={} correlation={} phase=canonical_locked status={}", request.id(), correlation, entry.status());
-        if (!entry.samePayload()) return new Result(CONFLICT, entry.status(), "DUPLICATE_ID_CONFLICT", correlation);
+        try {
+            if (!entry.samePayload()) throw new DuplicateTransactionException(entry.status());
+        } catch (DuplicateTransactionException duplicate) {
+            return new Result(CONFLICT, duplicate.canonicalStatus(), duplicate.getMessage(), correlation);
+        }
         if (!entry.status().equals("PENDING")) {
             String reason = entry.status().equals("SUCCESS") ? null : store.failureReason(connection, request.id());
             return new Result(REPLAY, entry.status(), reason, correlation);

@@ -1,5 +1,6 @@
-INSERT INTO customer(customer_id, name) VALUES
-    ('C-DEMO-1', 'Demo Customer One'), ('C-DEMO-2', 'Demo Customer Two')
+INSERT INTO customer(customer_id, name, contact) VALUES
+    ('C-DEMO-1', 'Demo Customer One', 'demo1@bank.local'),
+    ('C-DEMO-2', 'Demo Customer Two', 'demo2@bank.local')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO account(account_id, customer_id, balance, active) VALUES

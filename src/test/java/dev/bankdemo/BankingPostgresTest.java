@@ -107,6 +107,7 @@ class BankingPostgresTest {
         assertMoney("2000", "ACC-B");
         assertEquals("FAILED", read("SELECT status FROM bank_transaction WHERE transaction_id = 'BROKEN'"));
         assertEquals("BALANCE_WRITE_FAILED", read("SELECT reason FROM failed_transaction WHERE transaction_id = 'BROKEN'"));
+        assertEquals("BALANCE_WRITE_FAILED", read("SELECT error_category FROM failed_transaction WHERE transaction_id = 'BROKEN'"));
         assertEquals("FAILED", read("SELECT outcome FROM transaction_audit WHERE transaction_id = 'BROKEN'"));
     }
 
@@ -168,9 +169,13 @@ class BankingPostgresTest {
     void rejectsConflictingIdAndStoresOriginalPayload() throws SQLException {
         assertEquals(SUCCESS, service.process(request("FIXED", "DEPOSIT", null, "ACC-B", "100")).outcome());
         assertEquals(REPLAY, service.process(request("FIXED", "DEPOSIT", null, "ACC-B", "100.00")).outcome());
-        assertEquals(CONFLICT, service.process(request("FIXED", "DEPOSIT", null, "ACC-B", "200")).outcome());
+        Result conflict = service.process(request("FIXED", "DEPOSIT", null, "ACC-B", "200"));
+        assertEquals(CONFLICT, conflict.outcome());
+        assertEquals("DUPLICATE_ID_CONFLICT", conflict.reason());
+        assertEquals("SUCCESS", conflict.canonicalStatus());
         assertMoney("2100", "ACC-B");
         assertEquals("100.00", read("SELECT amount FROM bank_transaction WHERE transaction_id = 'FIXED'"));
+        assertEquals("demo1@bank.local", read("SELECT contact FROM customer WHERE customer_id = 'C-DEMO-1'"));
     }
 
     @Test
