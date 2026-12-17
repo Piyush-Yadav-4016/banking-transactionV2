@@ -1,0 +1,11 @@
+java=17.0.21
+postgres=19.0
+os=Windows 11 amd64
+visible_processors=8
+seed=20261122
+submitted_per_run=50000
+account_count=128
+opening_balance=100000
+connection_pool_limit=20
+log_level=INFO
+wait_sample_interval_ms=250 plus sampling time

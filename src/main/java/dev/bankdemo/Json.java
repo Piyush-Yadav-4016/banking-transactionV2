@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Map;
 
 /** Minimal JSON serializer and parser for the banking HTTP API. */
-final class Json {
+public final class Json {
     private Json() {}
 
-    static String stringify(Object value) {
+    public static String stringify(Object value) {
         StringBuilder out = new StringBuilder();
         write(value, out);
         return out.toString();
@@ -72,7 +72,7 @@ final class Json {
     }
 
     @SuppressWarnings("unchecked")
-    static Map<String, Object> parseObject(String json) {
+    public static Map<String, Object> parseObject(String json) {
         Object parsed = new Parser(json).parse();
         if (!(parsed instanceof Map<?, ?> map)) {
             throw new IllegalArgumentException("Expected a JSON object");
@@ -80,7 +80,7 @@ final class Json {
         return (Map<String, Object>) map;
     }
 
-    static String asString(Map<String, Object> object, String key) {
+    public static String asString(Map<String, Object> object, String key) {
         Object value = object.get(key);
         if (value == null) return null;
         if (value instanceof String s) return s;
@@ -88,7 +88,7 @@ final class Json {
         throw new IllegalArgumentException("Field '" + key + "' must be a scalar value");
     }
 
-    static int asInt(Map<String, Object> object, String key, int fallback) {
+    public static int asInt(Map<String, Object> object, String key, int fallback) {
         Object value = object.get(key);
         if (value == null) return fallback;
         if (value instanceof Number n) return n.intValue();

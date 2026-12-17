@@ -1,15 +1,16 @@
-package dev.bankdemo;
+package dev.bankdemo.model;
 
 import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-record Request(String id, String operation, String source, String destination, String amount, String channel) {
+/** Normalized banking transaction request. */
+public record Request(String id, String operation, String source, String destination, String amount, String channel) {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private static final Set<String> CHANNELS = Set.of("ATM", "MOBILE", "WEB", "BRANCH");
 
-    Request {
+    public Request {
         id = id == null ? "" : id.strip();
         operation = token(operation);
         channel = token(channel);
@@ -18,11 +19,11 @@ record Request(String id, String operation, String source, String destination, S
         amount = normalizeAmount(amount);
     }
 
-    boolean hasValidId() {
+    public boolean hasValidId() {
         return IDENTIFIER.matcher(id).matches();
     }
 
-    String validationError() {
+    public String validationError() {
         if (!CHANNELS.contains(channel)) return "INVALID_CHANNEL";
         if (money() == null) return "INVALID_AMOUNT";
         return switch (operation) {
@@ -36,7 +37,7 @@ record Request(String id, String operation, String source, String destination, S
         };
     }
 
-    BigDecimal money() {
+    public BigDecimal money() {
         BigDecimal value = decimal(amount);
         if (value == null || value.signum() <= 0 || value.scale() > 2
                 || (long) value.precision() - value.scale() > 17) return null;

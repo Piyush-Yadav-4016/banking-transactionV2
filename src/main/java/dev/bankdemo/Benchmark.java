@@ -1,6 +1,11 @@
 package dev.bankdemo;
 
 import com.zaxxer.hikari.HikariDataSource;
+import dev.bankdemo.model.Request;
+import dev.bankdemo.model.Result;
+import dev.bankdemo.repository.Database;
+import dev.bankdemo.repository.Reports;
+import dev.bankdemo.service.TransactionService;
 
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
@@ -20,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import static dev.bankdemo.Result.Outcome.*;
+import static dev.bankdemo.model.Result.Outcome.*;
 
 final class Benchmark {
     private static final int[] WORKER_COUNTS = {1, 5, 10, 20};
@@ -205,6 +210,6 @@ final class Benchmark {
                 wait_sample_interval_ms=250 plus sampling time
                 """.formatted(System.getProperty("java.version"), postgres, System.getProperty("os.name"),
                 System.getProperty("os.arch"), Runtime.getRuntime().availableProcessors(), SEED, count,
-                ACCOUNT_COUNT, OPENING_BALANCE, CONNECTIONS, System.getenv().getOrDefault("BANK_LOG_LEVEL", "INFO"));
+                ACCOUNT_COUNT, OPENING_BALANCE, CONNECTIONS, EnvConfig.load().getOrDefault("BANK_LOG_LEVEL", "INFO"));
     }
 }

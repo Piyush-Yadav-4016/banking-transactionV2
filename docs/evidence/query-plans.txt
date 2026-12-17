@@ -1,0 +1,97 @@
+[failure_reasons]
+Sort  (cost=1397.68..1397.68 rows=2 width=34) (actual time=22.795..22.802 rows=1.00 loops=1)
+  Sort Key: t.status, (count(*)) DESC, f.reason
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=740
+  ->  HashAggregate  (cost=1397.65..1397.67 rows=2 width=34) (actual time=22.779..22.786 rows=1.00 loops=1)
+        Group Key: t.status, f.reason
+        Batches: 1  Memory Usage: 32kB
+        Buffers: shared hit=740
+        ->  Hash Join  (cost=82.46..1382.16 rows=2065 width=26) (actual time=1.279..21.196 rows=2065.00 loops=1)
+              Hash Cond: ((t.transaction_id)::text = (f.transaction_id)::text)
+              Buffers: shared hit=740
+              ->  Seq Scan on bank_transaction t  (cost=0.00..1175.00 rows=47500 width=19) (actual time=0.034..7.200 rows=47500.00 loops=1)
+                    Buffers: shared hit=700
+              ->  Hash  (cost=56.65..56.65 rows=2065 width=29) (actual time=1.210..1.215 rows=2065.00 loops=1)
+                    Buckets: 4096  Batches: 1  Memory Usage: 157kB
+                    Buffers: shared hit=40
+                    ->  Seq Scan on failed_transaction f  (cost=0.00..56.65 rows=2065 width=29) (actual time=0.015..0.611 rows=2065.00 loops=1)
+                          Buffers: shared hit=40
+Planning:
+  Buffers: shared hit=102
+Planning Time: 12.900 ms
+Execution Time: 22.884 ms
+
+[daily_totals]
+GroupAggregate  (cost=5271.55..6621.66 rows=44708 width=53) (actual time=85.349..108.665 rows=3.00 loops=1)
+  Group Key: (((completed_at AT TIME ZONE 'UTC'::text))::date), operation
+  Buffers: shared hit=703
+  ->  Sort  (cost=5271.55..5385.10 rows=45417 width=18) (actual time=73.570..80.192 rows=45435.00 loops=1)
+        Sort Key: (((completed_at AT TIME ZONE 'UTC'::text))::date), operation
+        Sort Method: quicksort  Memory: 3311kB
+        Buffers: shared hit=703
+        ->  Seq Scan on bank_transaction  (cost=0.00..1758.34 rows=45417 width=18) (actual time=0.040..36.760 rows=45435.00 loops=1)
+              Filter: ((completed_at >= '2026-12-15 05:30:00+05:30'::timestamp with time zone) AND (completed_at < '2026-12-18 05:30:00+05:30'::timestamp with time zone) AND (status = 'SUCCESS'::text))
+              Rows Removed by Filter: 2065
+              Buffers: shared hit=700
+Planning:
+  Buffers: shared hit=39
+Planning Time: 0.401 ms
+Execution Time: 109.302 ms
+
+[customer_history]
+Sort  (cost=14468.77..14620.04 rows=60509 width=95) (actual time=461.521..476.409 rows=45435.00 loops=1)
+  Sort Key: t.created_at DESC, t.transaction_id
+  Sort Method: external merge  Disk: 3512kB
+  Buffers: shared hit=2145, temp read=439 written=440
+  CTE customer_accounts
+    ->  Seq Scan on account  (cost=0.00..10.60 rows=128 width=5) (actual time=0.076..0.890 rows=128.00 loops=1)
+          Filter: ((customer_id)::text = 'C-BENCH'::text)
+          Buffers: shared hit=9
+  ->  Hash Left Join  (cost=5624.69..6547.79 rows=60509 width=95) (actual time=180.060..321.715 rows=45435.00 loops=1)
+        Hash Cond: ((t_1.transaction_id)::text = (f.transaction_id)::text)
+        Buffers: shared hit=2145
+        ->  Hash Join  (cost=5542.23..6306.16 rows=60509 width=205) (actual time=178.410..286.806 rows=45435.00 loops=1)
+              Hash Cond: ((t_1.transaction_id)::text = (t.transaction_id)::text)
+              Buffers: shared hit=2109
+              ->  HashAggregate  (cost=3773.48..4378.57 rows=60509 width=11) (actual time=118.394..169.781 rows=45435.00 loops=1)
+                    Group Key: t_1.transaction_id
+                    Batches: 1  Memory Usage: 3609kB
+                    Buffers: shared hit=1409
+                    ->  Append  (cost=4.16..3622.20 rows=60509 width=11) (actual time=1.104..78.824 rows=60580.00 loops=1)
+                          Buffers: shared hit=1409
+                          ->  Hash Join  (cost=4.16..1659.30 rows=30201 width=11) (actual time=1.102..38.822 rows=30290.00 loops=1)
+                                Hash Cond: ((t_1.source_account_id)::text = (a.account_id)::text)
+                                Buffers: shared hit=709
+                                ->  Seq Scan on bank_transaction t_1  (cost=0.00..1175.00 rows=47500 width=16) (actual time=0.063..10.908 rows=47500.00 loops=1)
+                                      Buffers: shared hit=700
+                                ->  Hash  (cost=2.56..2.56 rows=128 width=146) (actual time=1.020..1.022 rows=128.00 loops=1)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 13kB
+                                      Buffers: shared hit=9
+                                      ->  CTE Scan on customer_accounts a  (cost=0.00..2.56 rows=128 width=146) (actual time=0.082..0.958 rows=128.00 loops=1)
+                                            Storage: Memory  Maximum Storage: 21kB
+                                            Buffers: shared hit=9
+                          ->  Hash Join  (cost=4.16..1660.37 rows=30308 width=11) (actual time=0.144..30.134 rows=30290.00 loops=1)
+                                Hash Cond: ((t_2.destination_account_id)::text = (a_1.account_id)::text)
+                                Buffers: shared hit=700
+                                ->  Seq Scan on bank_transaction t_2  (cost=0.00..1175.00 rows=47500 width=16) (actual time=0.059..8.365 rows=47500.00 loops=1)
+                                      Buffers: shared hit=700
+                                ->  Hash  (cost=2.56..2.56 rows=128 width=146) (actual time=0.066..0.067 rows=128.00 loops=1)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 13kB
+                                      ->  CTE Scan on customer_accounts a_1  (cost=0.00..2.56 rows=128 width=146) (actual time=0.002..0.027 rows=128.00 loops=1)
+                                            Storage: Memory  Maximum Storage: 21kB
+              ->  Hash  (cost=1175.00..1175.00 rows=47500 width=59) (actual time=59.790..59.791 rows=47500.00 loops=1)
+                    Buckets: 65536  Batches: 1  Memory Usage: 4807kB
+                    Buffers: shared hit=700
+                    ->  Seq Scan on bank_transaction t  (cost=0.00..1175.00 rows=47500 width=59) (actual time=0.062..22.214 rows=47500.00 loops=1)
+                          Buffers: shared hit=700
+        ->  Hash  (cost=56.65..56.65 rows=2065 width=47) (actual time=1.566..1.567 rows=2065.00 loops=1)
+              Buckets: 4096  Batches: 1  Memory Usage: 193kB
+              Buffers: shared hit=36
+              ->  Seq Scan on failed_transaction f  (cost=0.00..56.65 rows=2065 width=47) (actual time=0.057..0.596 rows=2065.00 loops=1)
+                    Buffers: shared hit=36
+Planning:
+  Buffers: shared hit=37
+Planning Time: 1.474 ms
+Execution Time: 495.724 ms
+

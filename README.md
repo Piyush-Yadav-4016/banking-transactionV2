@@ -57,22 +57,29 @@ docker compose up -d --wait
    ```powershell
    pg_isready -h localhost -p 5432
    ```
-3. Set the connection environment variables in your terminal:
+3. Copy `.env.example` to `.env` in the project root and set your password (no terminal exports needed — `EnvConfig` loads `.env` automatically, and OS environment variables override `.env` if set):
 
    **PowerShell**
    ```powershell
-   $env:BANK_DB_URL = 'jdbc:postgresql://localhost:5432/banking'
-   $env:BANK_DB_USER = 'banking'
-   $env:BANK_DB_PASSWORD = 'choose-a-local-demo-password'
-   $env:BANK_LOG_LEVEL = 'INFO'
+   Copy-Item .env.example .env
    ```
 
    **Bash**
    ```bash
-   export BANK_DB_URL='jdbc:postgresql://localhost:5432/banking'
-   export BANK_DB_USER='banking'
-   export BANK_DB_PASSWORD='choose-a-local-demo-password'
-   export BANK_LOG_LEVEL='INFO'
+   cp .env.example .env
+   ```
+
+   Example `.env` contents:
+   ```ini
+   BANK_DB_URL=jdbc:postgresql://localhost:5432/banking
+   BANK_DB_USER=banking
+   BANK_DB_PASSWORD=choose-a-local-demo-password
+   BANK_LOG_LEVEL=INFO
+   BANK_API_PORT=8080
+
+   BANK_TEST_URL=jdbc:postgresql://localhost:5432/banking
+   BANK_TEST_USER=banking
+   BANK_TEST_PASSWORD=choose-a-local-demo-password
    ```
 
 ### Environment Variables Reference
@@ -129,21 +136,9 @@ mvn compile exec:java -Dexec.args=init
 
 ## Step 5: Run PostgreSQL Integration & Concurrency Tests
 
-Run the full JUnit 5 PostgreSQL integration suite (`mvn -Ppostgres test`). Each test creates a fresh scratch schema (`bank_<uuid>`) and drops it afterward:
+Run the full JUnit 5 PostgreSQL integration suite (`mvn -Ppostgres test`). Each test creates a fresh scratch schema (`bank_<uuid>`) and drops it afterward, reading `BANK_TEST_*` from `.env` automatically:
 
-**PowerShell**
 ```powershell
-$env:BANK_TEST_URL = 'jdbc:postgresql://localhost:5432/banking'
-$env:BANK_TEST_USER = 'banking'
-$env:BANK_TEST_PASSWORD = $env:BANK_DB_PASSWORD
-mvn -Ppostgres test
-```
-
-**Bash**
-```bash
-export BANK_TEST_URL='jdbc:postgresql://localhost:5432/banking'
-export BANK_TEST_USER='banking'
-export BANK_TEST_PASSWORD="$BANK_DB_PASSWORD"
 mvn -Ppostgres test
 ```
 
@@ -307,7 +302,8 @@ See [docs/k6-load-test-report.md](docs/k6-load-test-report.md) for the recorded 
 
 | Location | Purpose |
 | :--- | :--- |
-| `src/main/java/dev/bankdemo/` | `Main`, `ApiServer`, `TransactionService`, `TransactionStore`, `Request`, `Result`, `Batch`, `Benchmark`, `Reports`, `Database`, `Json` |
+| `src/main/java/dev/bankdemo/` | `Main`, `EnvConfig`, `ApiServer`, `TransactionService`, `TransactionStore`, `Request`, `Result`, `Batch`, `Benchmark`, `Reports`, `Database`, `Json` |
+| `.env.example` | Template for local `.env` configuration (`.env` is gitignored) |
 | `src/main/resources/db/` | `schema.sql` (5 normalized tables, constraints, indexes), `seed.sql`, `reports.sql` (5 SQL reports) |
 | `src/main/resources/logback.xml` | Structured key-value SLF4J/Logback logging configuration |
 | `src/test/java/dev/bankdemo/` | `JsonTest`, `RequestTest`, `BankingPostgresTest` (unit + PostgreSQL concurrency/integration tests) |

@@ -1,6 +1,12 @@
 package dev.bankdemo;
 
 import com.zaxxer.hikari.HikariDataSource;
+import dev.bankdemo.controller.ApiServer;
+import dev.bankdemo.model.Request;
+import dev.bankdemo.model.Result;
+import dev.bankdemo.repository.Database;
+import dev.bankdemo.repository.Reports;
+import dev.bankdemo.service.TransactionService;
 
 import java.io.PrintWriter;
 import java.nio.file.Path;
@@ -12,11 +18,13 @@ public final class Main {
     private Main() {}
 
     public static void main(String[] args) throws Exception {
+        EnvConfig config = EnvConfig.load();
+        config.applyLogLevel();
         if (args.length == 0 || args[0].equals("help")) {
             usage();
             return;
         }
-        Database db = Database.fromEnvironment("BANK_DB_", "jdbc:postgresql://localhost:5432/banking");
+        Database db = Database.fromConfig(config, "BANK_DB_", "jdbc:postgresql://localhost:5432/banking");
         switch (args[0]) {
             case "benchmark" -> {
                 if (args.length > 3) throw new IllegalArgumentException("Expected benchmark [request-count] [output-dir]");
@@ -29,7 +37,7 @@ public final class Main {
                 if (args.length > 2) throw new IllegalArgumentException("Expected server [port]");
                 int port = args.length == 2
                         ? Integer.parseInt(args[1])
-                        : Integer.parseInt(System.getenv().getOrDefault("BANK_API_PORT", "8080"));
+                        : config.getInt("BANK_API_PORT", 8080);
                 if (port < 1 || port > 65535) throw new IllegalArgumentException("Port must be between 1 and 65535");
                 serve(db, port);
             }

@@ -29,7 +29,18 @@ async function requestJson(path, options = {}) {
 export const api = {
   health: () => requestJson("/api/health").then((r) => r.data),
   initDb: () => requestJson("/api/init", { method: "POST" }).then((r) => r.data),
+  resetDemo: () => requestJson("/api/reset", { method: "POST" }).then((r) => r.data),
   accounts: () => requestJson("/api/accounts").then((r) => r.data.accounts),
+  createCustomer: (payload) =>
+    requestJson("/api/customers", { method: "POST", body: JSON.stringify(payload) }).then((r) => r.data),
+  createAccount: (payload) =>
+    requestJson("/api/accounts", { method: "POST", body: JSON.stringify(payload) }).then((r) => r.data),
+  setAccountStatus: (accountId, active) =>
+    requestJson("/api/accounts/status", {
+      method: "POST",
+      body: JSON.stringify({ accountId, active: String(active) }),
+    }).then((r) => r.data),
+  metrics: () => requestJson("/api/metrics").then((r) => r.data),
   transactions: (limit = 50) =>
     requestJson(`/api/transactions?limit=${limit}`).then((r) => r.data.transactions),
   audits: (limit = 50) =>

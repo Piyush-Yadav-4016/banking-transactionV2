@@ -1,4 +1,4 @@
-package dev.bankdemo;
+package dev.bankdemo.repository;
 
 import java.io.PrintWriter;
 import java.sql.PreparedStatement;
@@ -14,13 +14,14 @@ import java.util.Set;
 
 import javax.sql.DataSource;
 
-final class Reports {
-    record ReportData(List<String> columns, List<List<String>> rows) {}
+/** Executes the five SQL analytical reports and optional EXPLAIN (ANALYZE, BUFFERS) plans. */
+public final class Reports {
+    public record ReportData(List<String> columns, List<List<String>> rows) {}
 
     private static final Set<String> PLAN_REPORTS = Set.of("customer_history", "daily_totals", "failure_reasons");
     private final Map<String, String> queries;
 
-    Reports() {
+    public Reports() {
         Map<String, String> parsed = new LinkedHashMap<>();
         String rawSql = Database.resource("/db/reports.sql");
         for (String section : rawSql.split("(?m)^-- report: ")) {
@@ -32,8 +33,8 @@ final class Reports {
         this.queries = Collections.unmodifiableMap(parsed);
     }
 
-    Map<String, ReportData> collect(DataSource source, String customer, LocalDate from, LocalDate until,
-                                    int threshold, boolean plans) throws SQLException {
+    public Map<String, ReportData> collect(DataSource source, String customer, LocalDate from, LocalDate until,
+                                            int threshold, boolean plans) throws SQLException {
         Map<String, ReportData> collected = new LinkedHashMap<>();
         try (var connection = source.getConnection()) {
             for (var entry : queries.entrySet()) {
@@ -64,8 +65,8 @@ final class Reports {
         return collected;
     }
 
-    void write(DataSource source, PrintWriter out, String customer, LocalDate from, LocalDate until,
-               int threshold, boolean plans) throws SQLException {
+    public void write(DataSource source, PrintWriter out, String customer, LocalDate from, LocalDate until,
+                      int threshold, boolean plans) throws SQLException {
         for (var entry : collect(source, customer, from, until, threshold, plans).entrySet()) {
             ReportData data = entry.getValue();
             out.println("[" + entry.getKey() + "]");
