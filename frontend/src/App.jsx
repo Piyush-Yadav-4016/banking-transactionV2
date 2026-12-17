@@ -363,8 +363,14 @@ export default function App() {
                 Amount (INR)
                 <input
                   className="mono"
+                  inputMode="decimal"
                   value={form.amount}
-                  onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (/^\d*(\.\d{0,2})?$/.test(next)) {
+                      setForm({ ...form, amount: next });
+                    }
+                  }}
                   placeholder="100.00"
                   required
                 />
