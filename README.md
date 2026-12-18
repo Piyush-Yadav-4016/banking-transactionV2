@@ -99,13 +99,13 @@ docker compose up -d --wait
 
 ## Step 3: Compile & Run Unit Tests
 
-Run the unit test suite (`JsonTest`, `RequestTest` — 7 tests, no database required):
+Run the DB-free unit test suite (`EnvConfigTest`, `JsonTest`, `RequestTest`, `TransactionServiceUnitTest` using an in-memory fake repository — 12 tests, no database or Docker required):
 
 ```powershell
 mvn clean test
 ```
 
-Expected result: `Tests run: 7, Failures: 0, Errors: 0, Skipped: 0`.
+Expected result: `Tests run: 12, Failures: 0, Errors: 0, Skipped: 0`.
 
 ---
 
@@ -136,21 +136,22 @@ mvn compile exec:java -Dexec.args=init
 
 ## Step 5: Run PostgreSQL Integration & Concurrency Tests
 
-Run the full JUnit 5 PostgreSQL integration suite (`mvn -Ppostgres test`). Each test creates a fresh scratch schema (`bank_<uuid>`) and drops it afterward, reading `BANK_TEST_*` from `.env` automatically:
+Run the full JUnit 5 suite (`mvn -Ppostgres test`). `BankingPostgresTest` automatically starts a PostgreSQL 17 container via **Testcontainers** if Docker is running, or falls back to `BANK_TEST_*` from `.env` (creating and dropping a fresh scratch schema `bank_<uuid>` per test):
 
 ```powershell
 mvn -Ppostgres test
 ```
 
-Expected result: `Tests run: 21, Failures: 0, Errors: 0, Skipped: 0` (`14` PostgreSQL integration tests + `7` unit tests).
+Expected result: `Tests run: 28, Failures: 0, Errors: 0, Skipped: 0` (`16` PostgreSQL integration tests + `12` unit tests).
 
 **Verified invariants in `BankingPostgresTest`:**
-1. **Mandatory Withdrawal Race (20 iterations):** Two threads simultaneously withdraw `₹7,000` and `₹5,000` from `ACC-A` (`₹10,000`). Exactly one succeeds (`SUCCESS`), the other is rejected (`REJECTED` / `INSUFFICIENT_BALANCE`), and the final balance is `₹3,000` or `₹5,000` (never negative).
-2. **Simultaneous Duplicate Storm (8 threads):** Eight threads submit the identical `REPEAT` deposit simultaneously; 1 commits (`SUCCESS`), 7 return `REPLAY`, and money is credited only once.
-3. **Payload Conflict (`DuplicateTransactionException`):** Reusing an existing `transaction_id` with a different amount returns `CONFLICT` (`DUPLICATE_ID_CONFLICT`) with zero balance change.
-4. **Mid-Transfer Failure & Savepoint Rollback:** Injected failure and PostgreSQL numeric overflow after debit roll back to the savepoint, leaving both accounts unchanged and recording `FAILED` + `failed_transaction` (`error_category`, `reason`).
-5. **Audit Failure Recovery (`UNRESOLVED` → Retry):** Simulates a post-write audit constraint failure returning `UNRESOLVED`, followed by a same-ID retry that completes `SUCCESS` once the constraint is cleared.
-6. **All 5 SQL Reports & REST API Endpoints:** Verifies `top_accounts`, `failure_reasons`, `daily_totals`, `above_threshold`, `customer_history`, and `ApiServer` routes.
+1. **Mandatory Withdrawal Race (20 iterations):** Two threads simultaneously withdraw `₹7,000` and `₹5,000` from `ACC-A` (`₹10,000`). Exactly one succeeds (`SUCCESS`), the other is rejected (`REJECTED` / `BUSINESS_RULE` / `INSUFFICIENT_BALANCE`), and the final balance is `₹3,000` or `₹5,000` (never negative).
+2. **20-Thread Deadlock Stress Test (10 seconds):** 20 threads execute random transfers across 8 accounts concurrently and assert total balance conservation with zero deadlocks or negative balances.
+3. **Simultaneous Duplicate Storm (8 threads):** Eight threads submit the identical `REPEAT` deposit simultaneously; 1 commits (`SUCCESS`), 7 return `REPLAY`, and money is credited only once.
+4. **Payload Conflict (`DuplicateTransactionException`):** Reusing an existing `transaction_id` with a different amount returns `CONFLICT` (`IDEMPOTENCY` / `DUPLICATE_ID_CONFLICT`) with zero balance change.
+5. **Mid-Transfer Failure & Savepoint Rollback:** Injected failure and PostgreSQL numeric overflow after debit roll back to the savepoint, leaving both accounts unchanged and recording `FAILED` + `failed_transaction` (`TECHNICAL`, `error_category`, `reason`).
+6. **Audit Failure Recovery & Cleanup Job:** Simulates `UNRESOLVED` → retry recovery and verifies `PendingTransactionCleanupJob` resolves stale `PENDING` transactions.
+7. **All 5 SQL Reports & REST API Endpoints:** Verifies `top_accounts`, `failure_reasons`, `daily_totals`, `above_threshold`, `customer_history`, PDF sample JSON (`transactionId`, `type`, `sourceAccount`, `destinationAccount`, `amount`), customer/account management, `/api/metrics`, and `/api/reset`.
 
 ---
 
@@ -240,10 +241,10 @@ mvn compile exec:java "-Dexec.args=plans C-DEMO-1 2026-01-01 2030-01-01 0"
    ```
 
 3. **Open `http://localhost:5173`** in your browser to demonstrate:
-   - Live account balances and status (`ACC-A`, `ACC-B`, `ACC-INACTIVE`)
-   - Submitting deposits, withdrawals, transfers, replays, and conflicts
-   - Running the **2-thread withdrawal race** and **8-thread duplicate storm** via `POST /api/transactions/batch`
-   - Inspecting `bank_transaction` and `transaction_audit` tables
+   - Live account balances and status (`ACC-A`, `ACC-B`, `ACC-INACTIVE`) with a **Reset Demo Data** button
+   - Submitting deposits, withdrawals, transfers, replays, and conflicts (with automatic new Transaction IDs after each submission)
+   - Running the **2-thread withdrawal race**, **8-thread duplicate storm**, and **opposite-direction transfers** via `POST /api/transactions/batch`
+   - Inspecting `bank_transaction` (including `errorCategory`) and `transaction_audit` tables
    - Running all five SQL reports and `EXPLAIN (ANALYZE, BUFFERS)` query plans
 
 ### REST API Endpoints (`ApiServer`)
@@ -252,13 +253,17 @@ mvn compile exec:java "-Dexec.args=plans C-DEMO-1 2026-01-01 2030-01-01 0"
 | :--- | :--- |
 | `GET /api/health` | Database connectivity, schema initialization status, account/transaction counts |
 | `POST /api/init` | Idempotently initialize schema and seed accounts |
-| `GET /api/accounts` | List accounts with customer name, contact, balance, and active status |
+| `POST /api/reset` | Reset database to clean seeded demo accounts |
+| `GET/POST /api/customers` | List or create/update customers |
+| `GET/POST /api/accounts` | List accounts or open a new account |
+| `POST /api/accounts/status` | Activate or deactivate an account (`accountId`, `active`) |
 | `GET /api/transactions?limit=50` | Recent transactions joined with `failed_transaction` (`errorCategory`, `reason`) |
-| `POST /api/transactions` | Submit a single transaction (`200` `SUCCESS`/`REPLAY`, `422` `REJECTED`, `409` `CONFLICT`, `500` `FAILED`, `503` `UNRESOLVED`) |
+| `POST /api/transactions` | Submit a transaction using PDF JSON (`transactionId`, `type`, `sourceAccount`, `destinationAccount`, `amount`, optional `channel`) or legacy keys |
 | `POST /api/transactions/batch` | Run up to 100 concurrent transactions behind a `CountDownLatch` barrier (`workers` 1–20) |
 | `GET /api/audits?limit=50` | Recent `transaction_audit` rows |
 | `GET /api/reports?customer=...&from=...&until=...&threshold=...` | Execute all 5 SQL reports |
 | `GET /api/plans?customer=...&from=...&until=...&threshold=...` | Execute `EXPLAIN (ANALYZE, BUFFERS)` for `customer_history`, `daily_totals`, `failure_reasons` |
+| `GET /api/metrics` | Micrometer transaction counters and latency timer snapshot |
 
 ---
 
@@ -277,7 +282,7 @@ mvn compile exec:java "-Dexec.args=benchmark 50000 benchmark-results"
 | `benchmark-results/environment.txt` | Java version, PostgreSQL version, OS, CPU count, pool limit, seed, and sampler settings |
 | `benchmark-results/query-plans.txt` | `EXPLAIN (ANALYZE, BUFFERS)` output for `failure_reasons`, `daily_totals`, and `customer_history` after the 20-worker run |
 
-See [docs/evidence.md](docs/evidence.md) for the recorded 1/5/10/20 worker comparison table, diminishing-returns & DB-bottleneck analysis, `EXPLAIN (ANALYZE, BUFFERS)` observations, and captured `demo.log` lines.
+See [docs/evidence.md](docs/evidence.md) and the committed artifacts in [docs/evidence/](docs/evidence/) (`results.csv`, `environment.txt`, `query-plans.txt`, `demo.log`) for the recorded 1/5/10/20 worker comparison table, bottleneck analysis, and `EXPLAIN (ANALYZE, BUFFERS)` observations.
 
 ---
 
@@ -302,11 +307,17 @@ See [docs/k6-load-test-report.md](docs/k6-load-test-report.md) for the recorded 
 
 | Location | Purpose |
 | :--- | :--- |
-| `src/main/java/dev/bankdemo/` | `Main`, `EnvConfig`, `ApiServer`, `TransactionService`, `TransactionStore`, `Request`, `Result`, `Batch`, `Benchmark`, `Reports`, `Database`, `Json` |
+| `src/main/java/dev/bankdemo/` | `Main`, `EnvConfig`, `Batch`, `Benchmark`, `Json` |
+| `src/main/java/dev/bankdemo/controller/` | `ApiServer` (REST endpoints, PDF JSON mapping, health, reset, metrics) |
+| `src/main/java/dev/bankdemo/service/` | `TransactionService`, `TransactionMetrics` (Micrometer), `PendingTransactionCleanupJob` |
+| `src/main/java/dev/bankdemo/repository/` | `TransactionRepository`, `JdbcTransactionRepository`, `Database`, `Reports` |
+| `src/main/java/dev/bankdemo/exception/` | `BankingException`, `InvalidTransactionException`, `AccountNotFoundException`, `InsufficientBalanceException`, `DuplicateTransactionException`, `TechnicalTransactionException` |
+| `src/main/java/dev/bankdemo/model/` | `Request`, `Result`, `Account`, `Customer`, `Transaction`, `ErrorCategory` |
 | `.env.example` | Template for local `.env` configuration (`.env` is gitignored) |
 | `src/main/resources/db/` | `schema.sql` (5 normalized tables, constraints, indexes), `seed.sql`, `reports.sql` (5 SQL reports) |
 | `src/main/resources/logback.xml` | Structured key-value SLF4J/Logback logging configuration |
-| `src/test/java/dev/bankdemo/` | `JsonTest`, `RequestTest`, `BankingPostgresTest` (unit + PostgreSQL concurrency/integration tests) |
+| `src/test/java/dev/bankdemo/` | `EnvConfigTest`, `JsonTest`, `RequestTest`, `TransactionServiceUnitTest`, `BankingPostgresTest` |
+| `docs/evidence/` | Committed benchmark outputs (`results.csv`, `environment.txt`, `query-plans.txt`, `demo.log`) |
 | `frontend/` | React + Vite web application |
 | `load-test/` | `k6-50k-transactions.js` and `k6-summary.json` |
 | [docs/design.md](docs/design.md) | System architecture, ER diagram, transaction boundary, locking justification, and consistency rules |

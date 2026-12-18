@@ -8,6 +8,7 @@
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <test.groups.excluded>postgres</test.groups.excluded>
   </properties>
   <dependencies>
     <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><version>42.7.11</version></dependency>
@@ -22,7 +23,12 @@
   <build>
     <plugins>
       <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.14.0</version></plugin>
-      <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.4</version></plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.4</version>
+        <configuration><excludedGroups>${test.groups.excluded}</excludedGroups></configuration>
+      </plugin>
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>
@@ -32,6 +38,6 @@
     </plugins>
   </build>
   <profiles>
-    <profile><id>postgres</id></profile>
+    <profile><id>postgres</id><properties><test.groups.excluded>disabled</test.groups.excluded></properties></profile>
   </profiles>
 </project>

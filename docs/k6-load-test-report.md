@@ -21,7 +21,7 @@ A **50,000-transaction** load test was executed using **Grafana k6 v2.4.0** agai
 | **Load Generator** | Grafana `k6.exe v2.4.0` (`go1.26.11`, `windows/amd64`) |
 | **k6 Script** | [`load-test/k6-50k-transactions.js`](../load-test/k6-50k-transactions.js) |
 | **Executor** | `shared-iterations` (`20` VUs, `50,000` iterations, `maxDuration: 20m`) |
-| **Target API** | `http://localhost:8080/api/transactions` (`dev.bankdemo.ApiServer`) |
+| **Target API** | `http://localhost:8080/api/transactions` (`dev.bankdemo.controller.ApiServer`) |
 | **JVM Runtime** | OpenJDK 17.0.21 (`Amazon Corretto 17.0.21.0.10`, 64-Bit Server VM) |
 | **HTTP Server Pool** | `Executors.newFixedThreadPool(16)` |
 | **DB Connection Pool** | HikariCP `5.1.0` (`maximumPoolSize=20`, `TRANSACTION_READ_COMMITTED`) |

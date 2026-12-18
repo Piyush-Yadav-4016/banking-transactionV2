@@ -4,12 +4,12 @@
 
 1. Run `init` and the repeatable `demo` command from the README. Point out the deposit and replay and the two competing withdrawals.
 2. Run `mvn -Ppostgres test` with the disposable test database configured. Show the assertions for both valid race outcomes, the eight simultaneous duplicates, the `DuplicateTransactionException` conflict check, and the transfer rollback.
-3. Show the five SQL reports and open the three captured plans in `benchmark-results/query-plans.txt`.
-4. Present the four benchmark rows in `benchmark-results/results.csv` and explain what the observed wait samples support.
+3. Show the five SQL reports and open the three captured plans in `docs/evidence/query-plans.txt`.
+4. Present the four benchmark rows in `docs/evidence/results.csv` and explain what the observed wait samples support.
 
 ## Captured `demo.log` evidence
 
-Captured from `mvn compile exec:java "-Dexec.args=demo" 2> demo.log`:
+Captured from `mvn compile exec:java "-Dexec.args=demo" 2> demo.log` (saved in `docs/evidence/demo.log`):
 
 ```text
 timestamp=2026-12-16T17:44:53.690Z level=INFO thread=dev.bankdemo.Main.main() logger=d.bankdemo.transactions tx_id=DEMO-DEP correlation=790552d1-5d4c-45ad-a992-f591b6d29da1 source=- destination=***-B operation=DEPOSIT outcome=SUCCESS canonical=SUCCESS duration_ms=74 error_category=null
@@ -27,13 +27,13 @@ timestamp=2026-12-16T17:44:53.777Z level=INFO thread=dev.bankdemo.Main.main() lo
 
 ## 50,000-transaction benchmark results (1, 5, 10, 20 workers)
 
-### Environment (`benchmark-results/environment.txt`)
+### Environment (`docs/evidence/environment.txt`)
 
 - **JVM:** Java `17.0.21` (`Windows 11 amd64`, `8` visible processors)
 - **Database:** PostgreSQL `19.0` on `localhost:5432`
 - **Workload:** `50,000` requests/run (`seed=20261122`, `128` accounts, opening balance `₹100,000`), HikariCP `connection_pool_limit=20`, `BANK_LOG_LEVEL=INFO`, wait sampler interval `250 ms`
 
-### Worker comparison (`benchmark-results/results.csv`)
+### Worker comparison (`docs/evidence/results.csv`)
 
 | Workers | Elapsed (s) | Resolved TPS | Committed TPS | Success | Rejected | Replay | Mismatches | Wait Samples | Top Observed DB Wait Events |
 | :---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: | :--- |
@@ -58,7 +58,7 @@ All four runs recorded `0` `failed`, `0` `conflict`, `0` `unresolved`, `0` `bala
 
 ---
 
-## `EXPLAIN (ANALYZE, BUFFERS)` observations (`benchmark-results/query-plans.txt`)
+## `EXPLAIN (ANALYZE, BUFFERS)` observations (`docs/evidence/query-plans.txt`)
 
 Captured after the 20-worker run (`47,500` rows in `bank_transaction`, `45,435` `SUCCESS`, `2,065` `REJECTED` in `failed_transaction`, `128` accounts for `C-BENCH`).
 

@@ -13,6 +13,7 @@ import dev.bankdemo.service.TransactionService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.testcontainers.DockerClientFactory;
@@ -43,6 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static dev.bankdemo.model.Result.Outcome.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("postgres")
 @Timeout(60)
 class BankingPostgresTest {
     private static PostgreSQLContainer<?> container;
